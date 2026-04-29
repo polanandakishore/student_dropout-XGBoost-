@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Student Dropout Prediction</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet"/>
+  <style>
+    /* ── VARIABLES ─────────────────────────────────────── */
+    :root {
+      --bg:        #0D1B2A;
+      --surface:   #1B2838;
+      --card:      #162030;
+      --border:    #2A3F55;
+      --accent:    #00E5AA;
+      --danger:    #FF6B6B;
+      --warning:   #F4A261;
+      --blue:      #4A9FD4;
+      --text:      #E8EDF2;
+      --muted:     #8899AA;
+      --header:    #1E3A5F;
+    }
+
+    /* ── RESET ─────────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── BACKGROUND GRID ───────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(var(--border) 1px, transparent 1px),
+        linear-gradient(90deg, var(--border) 1px, transparent 1px);
+      background-size: 40px 40px;
+      opacity: 0.15;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── HEADER ────────────────────────────────────────── */
+    header {
+      position: relative;
+      z-index: 10;
+      padding: 28px 40px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(13,27,42,0.95);
+      backdrop-filter: blur(10px);
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+    .logo-dot {
+      width: 12px; height: 12px;
+      background: var(--accent);
+      border-radius: 50%;
+      box-shadow: 0 0 16px var(--accent);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%,100% { opacity:1; transform:scale(1); }
+      50%      { opacity:0.5; transform:scale(1.3); }
+    }
+    header h1 {
+      font-family: 'Space Mono', monospace;
+      font-size: 1.2rem;
+      letter-spacing: 0.05em;
+      color: var(--text);
+    }
+    header h1 span { color: var(--accent); }
+    .header-badge {
+      margin-left: auto;
+      background: rgba(0,229,170,0.1);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      font-size: 0.72rem;
+      font-family: 'Space Mono', monospace;
+      padding: 4px 12px;
+      border-radius: 20px;
+    }
+
+    /* ── MAIN LAYOUT ───────────────────────────────────── */
+    main {
+      position: relative;
+      z-index: 1;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 40px 24px;
+      display: grid;
+      grid-template-columns: 1fr 380px;
+      gap: 28px;
+    }
+
+    /* ── SECTION TITLES ────────────────────────────────── */
+    .section-title {
+      font-family: 'Space Mono', monospace;
+      font-size: 0.75rem;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .section-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: var(--border);
+    }
+
+    /* ── FORM CARD ─────────────────────────────────────── */
+    .form-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 32px;
+    }
+
+    /* ── FORM GROUPS ───────────────────────────────────── */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .form-group.full { grid-column: 1 / -1; }
+
+    label {
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: var(--muted);
+      letter-spacing: 0.03em;
+    }
+    label .required { color: var(--danger); margin-left: 3px; }
+
+    input, select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.9rem;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      width: 100%;
+    }
+    input:focus, select:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(0,229,170,0.12);
+    }
+    input::placeholder { color: var(--border); }
+    select option { background: var(--surface); color: var(--text); }
+
+    /* ── CATEGORY BADGE ────────────────────────────────── */
+    .cat-badge {
+      display: inline-block;
+      font-size: 0.68rem;
+      font-family: 'Space Mono', monospace;
+      padding: 2px 8px;
+      border-radius: 4px;
+      margin-bottom: 14px;
+    }
+    .cat-financial { background: rgba(244,162,97,0.15); color: var(--warning); border: 1px solid rgba(244,162,97,0.3); }
+    .cat-academic  { background: rgba(0,229,170,0.10); color: var(--accent);  border: 1px solid rgba(0,229,170,0.3); }
+    .cat-personal  { background: rgba(74,159,212,0.15); color: var(--blue);   border: 1px solid rgba(74,159,212,0.3); }
+
+    /* ── DIVIDER ───────────────────────────────────────── */
+    .divider {
+      grid-column: 1 / -1;
+      height: 1px;
+      background: var(--border);
+      margin: 8px 0;
+    }
+
+    /* ── SUBMIT BUTTON ─────────────────────────────────── */
+    .btn-predict {
+      grid-column: 1 / -1;
+      margin-top: 8px;
+      padding: 14px;
+      background: var(--accent);
+      color: #0D1B2A;
+      border: none;
+      border-radius: 10px;
+      font-family: 'Space Mono', monospace;
+      font-size: 0.9rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+    }
+    .btn-predict:hover {
+      background: #00ffbb;
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(0,229,170,0.3);
+    }
+    .btn-predict:active { transform: translateY(0); }
+    .btn-predict.loading { opacity: 0.7; pointer-events: none; }
+
+    .btn-reset {
+      grid-column: 1 / -1;
+      padding: 10px;
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-reset:hover { border-color: var(--muted); color: var(--text); }
+
+    /* ── RESULT PANEL ──────────────────────────────────── */
+    .result-panel {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* ── RESULT CARD ───────────────────────────────────── */
+    .result-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      transition: border-color 0.4s;
+    }
+    .result-card.dropout    { border-color: var(--danger); }
+    .result-card.non-dropout{ border-color: var(--accent); }
+
+    /* ── GAUGE ─────────────────────────────────────────── */
+    .gauge-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin: 16px 0 24px;
+    }
+    .gauge-circle {
+      width: 140px; height: 140px;
+      border-radius: 50%;
+      border: 4px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      transition: border-color 0.4s, box-shadow 0.4s;
+    }
+    .gauge-circle.dropout {
+      border-color: var(--danger);
+      box-shadow: 0 0 30px rgba(255,107,107,0.2);
+    }
+    .gauge-circle.non-dropout {
+      border-color: var(--accent);
+      box-shadow: 0 0 30px rgba(0,229,170,0.2);
+    }
+    .gauge-pct {
+      font-family: 'Space Mono', monospace;
+      font-size: 2rem;
+      font-weight: 700;
+      transition: color 0.4s;
+    }
+    .gauge-pct.dropout    { color: var(--danger); }
+    .gauge-pct.non-dropout{ color: var(--accent); }
+    .gauge-label {
+      font-size: 0.7rem;
+      color: var(--muted);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    /* ── RESULT BADGE ──────────────────────────────────── */
+    .result-badge {
+      text-align: center;
+      font-family: 'Space Mono', monospace;
+      font-size: 1.1rem;
+      font-weight: 700;
+      padding: 10px 20px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+    }
+    .result-badge.dropout     { background: rgba(255,107,107,0.15); color: var(--danger); }
+    .result-badge.non-dropout { background: rgba(0,229,170,0.12);  color: var(--accent); }
+
+    /* ── RISK METER ────────────────────────────────────── */
+    .risk-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .risk-label {
+      font-size: 0.78rem;
+      color: var(--muted);
+      font-family: 'Space Mono', monospace;
+    }
+    .risk-value {
+      font-size: 0.78rem;
+      font-weight: 700;
+      font-family: 'Space Mono', monospace;
+    }
+    .risk-bar-bg {
+      height: 8px;
+      background: var(--border);
+      border-radius: 4px;
+      overflow: hidden;
+      margin-bottom: 18px;
+    }
+    .risk-bar-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.8s cubic-bezier(0.4,0,0.2,1);
+      width: 0%;
+    }
+    .risk-bar-fill.dropout    { background: linear-gradient(90deg, var(--warning), var(--danger)); }
+    .risk-bar-fill.non-dropout{ background: linear-gradient(90deg, var(--blue), var(--accent)); }
+
+    /* ── ACTION BOX ────────────────────────────────────── */
+    .action-box {
+      border-radius: 10px;
+      padding: 14px 16px;
+      font-size: 0.84rem;
+      line-height: 1.5;
+      margin-top: 4px;
+    }
+    .action-box.dropout     { background: rgba(255,107,107,0.08); border: 1px solid rgba(255,107,107,0.25); color: #ffaaaa; }
+    .action-box.non-dropout { background: rgba(0,229,170,0.08);  border: 1px solid rgba(0,229,170,0.25);  color: #aaffdd; }
+
+    /* ── STATS ROW ─────────────────────────────────────── */
+    .stats-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .stat-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+    }
+    .stat-val {
+      font-family: 'Space Mono', monospace;
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--text);
+    }
+    .stat-lbl {
+      font-size: 0.72rem;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    /* ── EMPTY STATE ───────────────────────────────────── */
+    .empty-state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+    }
+    .empty-icon {
+      font-size: 3rem;
+      margin-bottom: 14px;
+      opacity: 0.4;
+    }
+    .empty-state p { font-size: 0.88rem; line-height: 1.6; }
+
+    /* ── INFO CARD ─────────────────────────────────────── */
+    .info-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 22px;
+    }
+    .info-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.83rem;
+    }
+    .info-row:last-child { border-bottom: none; }
+    .info-key   { color: var(--muted); }
+    .info-val   { color: var(--accent); font-family: 'Space Mono', monospace; }
+
+    /* ── LOADING SPINNER ───────────────────────────────── */
+    .spinner {
+      width: 18px; height: 18px;
+      border: 2px solid rgba(13,27,42,0.3);
+      border-top-color: #0D1B2A;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      display: none;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── FADE IN ───────────────────────────────────────── */
+    @keyframes fadeIn {
+      from { opacity:0; transform:translateY(10px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+    .fade-in { animation: fadeIn 0.4s ease forwards; }
+
+    /* ── RESPONSIVE ────────────────────────────────────── */
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .form-grid { grid-template-columns: 1fr; }
+      header { padding: 18px 20px; }
+      main   { padding: 24px 16px; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ── HEADER ──────────────────────────────────────────────── -->
+<header>
+  <div class="logo-dot"></div>
+  <h1>Student Dropout prediction</h1>
+  <div class="header-badge">XGBoost </div>
+</header>
+
+<!-- ── MAIN ────────────────────────────────────────────────── -->
+<main>
+
+  <!-- LEFT — Input Form -->
+  <div>
+    <p class="section-title">Student Information</p>
+    <div class="form-card">
+      <form id="predictForm">
+        <div class="form-grid">
+
+          <!-- Financial -->
+          <div class="full">
+            <span class="cat-badge cat-financial">Financial Factors</span>
+          </div>
+          <div class="form-group">
+            <label>Debtor <span class="required">*</span></label>
+            <select name="Debtor">
+              <option value="0">No</option>
+              <option value="1">Yes</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Tuition Fees Up to Date <span class="required">*</span></label>
+            <select name="Tuition fees up to date">
+              <option value="1">Yes</option>
+              <option value="0">No</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Scholarship Holder</label>
+            <select name="Scholarship holder">
+              <option value="0">No</option>
+              <option value="1">Yes</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Unemployment Rate</label>
+            <input type="number" name="Unemployment rate"
+                   placeholder="e.g. 10.8" step="0.1" value="10.8"/>
+          </div>
+
+          <div class="divider"></div>
+
+          <!-- Personal -->
+          <div class="full">
+            <span class="cat-badge cat-personal">Personal & Demographic</span>
+          </div>
+          <div class="form-group">
+            <label>Gender <span class="required">*</span></label>
+            <select name="Gender">
+              <option value="1">Male</option>
+              <option value="0">Female</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Age at Enrollment <span class="required">*</span></label>
+            <input type="number" name="Age at enrollment"
+                   placeholder="e.g. 20" min="16" max="60" value="20"/>
+          </div>
+          <div class="form-group">
+            <label>Nationality</label>
+            <input type="number" name="Nacionality"
+                   placeholder="Code (1=Portuguese)" value="1"/>
+          </div>
+          <div class="form-group">
+            <label>International Student</label>
+            <select name="International">
+              <option value="0">No</option>
+              <option value="1">Yes</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Application Order</label>
+            <input type="number" name="Application order"
+                   placeholder="1–9" min="1" max="9" value="1"/>
+          </div>
+          <div class="form-group">
+            <label>Course</label>
+            <input type="number" name="Course"
+                   placeholder="Course code" value="9"/>
+          </div>
+
+          <div class="divider"></div>
+
+          <!-- Family -->
+          <div class="full">
+            <span class="cat-badge cat-personal">Family Background</span>
+          </div>
+          <div class="form-group">
+            <label>Mother's Occupation</label>
+            <input type="number" name="Mother's occupation"
+                   placeholder="Occupation code" value="4"/>
+          </div>
+          <div class="form-group">
+            <label>Father's Occupation</label>
+            <input type="number" name="Father's occupation"
+                   placeholder="Occupation code" value="4"/>
+          </div>
+
+          <div class="divider"></div>
+
+          <!-- Academic -->
+          <div class="full">
+            <span class="cat-badge cat-academic">Academic Performance — 1st Semester</span>
+          </div>
+          <div class="form-group">
+            <label>Units Credited (1st)</label>
+            <input type="number" name="Curricular units 1st sem (credited)"
+                   placeholder="e.g. 0" value="0" min="0"/>
+          </div>
+          <div class="form-group">
+            <label>Units Enrolled (1st)</label>
+            <input type="number" name="Curricular units 1st sem (enrolled)"
+                   placeholder="e.g. 6" value="6" min="0"/>
+          </div>
+          <div class="form-group">
+            <label>Units Approved (1st) <span class="required">*</span></label>
+            <input type="number" name="Curricular units 1st sem (approved)"
+                   placeholder="e.g. 6" value="6" min="0"/>
+          </div>
+          <div class="form-group">
+            <label>Without Evaluations (1st)</label>
+            <input type="number" name="Curricular units 1st sem (without evaluations)"
+                   placeholder="e.g. 0" value="0" min="0"/>
+          </div>
+
+          <div class="divider"></div>
+
+          <div class="full">
+            <span class="cat-badge cat-academic">Academic Performance — 2nd Semester</span>
+          </div>
+          <div class="form-group">
+            <label>Units Credited (2nd)</label>
+            <input type="number" name="Curricular units 2nd sem (credited)"
+                   placeholder="e.g. 0" value="0" min="0"/>
+          </div>
+          <div class="form-group">
+            <label>Units Enrolled (2nd)</label>
+            <input type="number" name="Curricular units 2nd sem (enrolled)"
+                   placeholder="e.g. 6" value="6" min="0"/>
+          </div>
+          <div class="form-group">
+            <label>Units Evaluations (2nd)</label>
+            <input type="number" name="Curricular units 2nd sem (evaluations)"
+                   placeholder="e.g. 6" value="6" min="0"/>
+          </div>
+          <div class="form-group">
+            <label>Units Approved (2nd) <span class="required">*</span></label>
+            <input type="number" name="Curricular units 2nd sem (approved)"
+                   placeholder="e.g. 6" value="6" min="0"/>
+          </div>
+          <div class="form-group">
+            <label>Grade (2nd Sem) <span class="required">*</span></label>
+            <input type="number" name="Curricular units 2nd sem (grade)"
+                   placeholder="e.g. 13.0" step="0.1" value="13.0"/>
+          </div>
+          <div class="form-group">
+            <label>Without Evaluations (2nd)</label>
+            <input type="number" name="Curricular units 2nd sem (without evaluations)"
+                   placeholder="e.g. 0" value="0" min="0"/>
+          </div>
+
+          <div class="divider"></div>
+
+          <!-- Buttons -->
+          <button type="submit" class="btn-predict" id="predictBtn">
+            <div class="spinner" id="spinner"></div>
+            <span id="btnText">Analyze Dropout Risk</span>
+          </button>
+          <button type="button" class="btn-reset" onclick="resetForm()">
+            Clear Form
+          </button>
+
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- RIGHT — Result Panel -->
+  <div class="result-panel">
+
+    <p class="section-title">Prediction Result</p>
+
+    <!-- Result Card -->
+    <div class="result-card" id="resultCard">
+      <div class="empty-state" id="emptyState">
+        <div class="empty-icon">🎓</div>
+        <p>Fill in the student information<br/>and click <strong>Analyze</strong> to predict<br/>dropout risk.</p>
+      </div>
+      <div id="resultContent" style="display:none"></div>
+    </div>
+
+    <!-- Model Info Card -->
+    <p class="section-title">Model Info</p>
+    <div class="info-card">
+      <div class="info-row">
+        <span class="info-key">Algorithm</span>
+        <span class="info-val">XGBoost</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">Features Used</span>
+        <span class="info-val">22</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">Feature Selection</span>
+        <span class="info-val">RFE-CV (K=5)</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">Balancing</span>
+        <span class="info-val">Upsampling</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">Train / Test Split</span>
+        <span class="info-val">80% / 20%</span>
+      </div>
+      <div class="info-row">
+        <span class="info-key">Paper Reference</span>
+        <span class="info-val">HLRNN 2025</span>
+      </div>
+    </div>
+
+  </div>
+</main>
+
+<script>
+// ── PREDICT ─────────────────────────────────────────────────
+document.getElementById("predictForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  // Collect form data
+  const formData = new FormData(e.target);
+  const data = {};
+  formData.forEach((val, key) => { data[key] = parseFloat(val) || 0; });
+
+  // Show loading
+  const btn     = document.getElementById("predictBtn");
+  const spinner = document.getElementById("spinner");
+  const btnText = document.getElementById("btnText");
+  btn.classList.add("loading");
+  spinner.style.display = "block";
+  btnText.textContent   = "Analyzing...";
+
+  try {
+    const res  = await fetch("/predict", {
+      method:  "POST",
+      headers: { "Content-Type": "application/json" },
+      body:    JSON.stringify(data),
+    });
+    const result = await res.json();
+
+    if (result.success) showResult(result);
+    else showError(result.error);
+
+  } catch (err) {
+    showError("Connection error. Is the Flask server running?");
+  } finally {
+    btn.classList.remove("loading");
+    spinner.style.display = "none";
+    btnText.textContent   = "Analyze Dropout Risk";
+  }
+});
+
+// ── SHOW RESULT ──────────────────────────────────────────────
+function showResult(r) {
+  const isDropout  = r.prediction === "DROPOUT";
+  const cls        = isDropout ? "dropout" : "non-dropout";
+  const card       = document.getElementById("resultCard");
+  const content    = document.getElementById("resultContent");
+  const emptyState = document.getElementById("emptyState");
+
+  card.className = `result-card ${cls}`;
+  emptyState.style.display = "none";
+  content.style.display    = "block";
+
+  content.innerHTML = `
+    <div class="fade-in">
+      <div class="result-badge ${cls}">
+        ${isDropout ? "⚠ DROPOUT RISK DETECTED" : "✓ NON-DROPOUT"}
+      </div>
+
+      <div class="gauge-wrap">
+        <div class="gauge-circle ${cls}">
+          <span class="gauge-pct ${cls}">${r.probability}%</span>
+          <span class="gauge-label">Dropout Prob.</span>
+        </div>
+      </div>
+
+      <div class="risk-row">
+        <span class="risk-label">DROPOUT PROBABILITY</span>
+        <span class="risk-value" style="color:${isDropout ? 'var(--danger)' : 'var(--accent)'}">${r.probability}%</span>
+      </div>
+      <div class="risk-bar-bg">
+        <div class="risk-bar-fill ${cls}" id="riskBar" style="width:0%"></div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-box">
+          <div class="stat-val" style="color:${isDropout ? 'var(--danger)' : 'var(--accent)'}">${r.probability}%</div>
+          <div class="stat-lbl">Dropout Risk</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" style="color:var(--accent)">${r.safe_prob}%</div>
+          <div class="stat-lbl">Safe Probability</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" style="color:var(--warning)">${r.risk}</div>
+          <div class="stat-lbl">Risk Level</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-val" style="color:var(--blue)">XGB</div>
+          <div class="stat-lbl">Model Used</div>
+        </div>
+      </div>
+
+      <div class="action-box ${cls}" style="margin-top:16px">
+        <strong>Recommended Action:</strong><br/>${r.action}
+      </div>
+    </div>
+  `;
+
+  // Animate bar after render
+  setTimeout(() => {
+    const bar = document.getElementById("riskBar");
+    if (bar) bar.style.width = r.probability + "%";
+  }, 100);
+}
+
+// ── SHOW ERROR ───────────────────────────────────────────────
+function showError(msg) {
+  const content    = document.getElementById("resultContent");
+  const emptyState = document.getElementById("emptyState");
+  emptyState.style.display = "none";
+  content.style.display    = "block";
+  content.innerHTML = `
+    <div class="action-box dropout fade-in">
+      <strong>Error:</strong> ${msg}
+    </div>`;
+}
+
+// ── RESET FORM ───────────────────────────────────────────────
+function resetForm() {
+  document.getElementById("predictForm").reset();
+  document.getElementById("resultCard").className = "result-card";
+  document.getElementById("emptyState").style.display  = "flex";
+  document.getElementById("resultContent").style.display = "none";
+}
+</script>
+</body>
+</html>
